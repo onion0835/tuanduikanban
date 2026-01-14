@@ -102,7 +102,7 @@ router.post('/', (req, res) => {
 router.patch('/:id', (req, res) => {
   try {
     const taskId = parseInt(req.params.id);
-    const { content, is_completed } = req.body;
+    const { content, is_completed, project_id } = req.body;
 
     // Check if task exists
     const task = db.prepare('SELECT * FROM tasks WHERE id = ?').get(taskId);
@@ -116,6 +116,16 @@ router.patch('/:id', (req, res) => {
     if (content !== undefined && content.trim() !== '') {
       updates.push('content = ?');
       params.push(content.trim());
+    }
+
+    if (project_id !== undefined) {
+      // Verify project exists
+      const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(project_id);
+      if (!project) {
+        return res.status(404).json({ error: 'Project not found' });
+      }
+      updates.push('project_id = ?');
+      params.push(project_id);
     }
 
     if (is_completed !== undefined) {

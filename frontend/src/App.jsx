@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Header from './components/Header';
-import UserColumn from './components/UserColumn';
-import AddTaskModal from './components/AddTaskModal';
+import TaskTable from './components/TaskTable';
 import { getUsers, getProjects, getTasks, createTask, updateTask, createProject } from './api';
 
 function App() {
@@ -10,8 +9,6 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [showCompleted, setShowCompleted] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [modalContext, setModalContext] = useState({ userId: null, projectId: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -47,24 +44,29 @@ function App() {
     }
   };
 
-  // Handle add task button click
-  const handleAddTask = (userId, projectId = null) => {
-    setModalContext({ userId, projectId });
-    setShowAddModal(true);
-  };
-
-  // Handle task submission
-  const handleSubmitTask = async (projectId, content) => {
+  // Handle task creation
+  const handleCreateTask = async (userId, projectId, content) => {
     try {
       const newTask = await createTask({
         project_id: projectId,
-        user_id: modalContext.userId,
+        user_id: userId,
         content,
       });
 
       setTasks([newTask, ...tasks]);
     } catch (err) {
       console.error('Error creating task:', err);
+      throw err;
+    }
+  };
+
+  // Handle task update
+  const handleUpdateTask = async (taskId, updates) => {
+    try {
+      const updatedTask = await updateTask(taskId, updates);
+      setTasks(tasks.map(task => task.id === taskId ? updatedTask : task));
+    } catch (err) {
+      console.error('Error updating task:', err);
       throw err;
     }
   };
@@ -84,22 +86,11 @@ function App() {
   // Handle toggle task completion
   const handleToggleComplete = async (taskId, isCompleted) => {
     try {
-      const updatedTask = await updateTask(taskId, { is_completed: isCompleted ? 1 : 0 });
-
-      setTasks(tasks.map(task => task.id === taskId ? updatedTask : task));
+      await handleUpdateTask(taskId, { is_completed: isCompleted ? 1 : 0 });
     } catch (err) {
       console.error('Error updating task:', err);
       alert('更新任务失败，请重试');
     }
-  };
-
-  // Filter tasks based on completion status
-  const getFilteredTasks = (userId) => {
-    return tasks.filter(task => {
-      if (task.user_id !== userId) return false;
-      if (!showCompleted && task.is_completed) return false;
-      return true;
-    });
   };
 
   if (loading) {
@@ -130,7 +121,7 @@ function App() {
   }
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <div className="flex flex-col h-screen bg-white">
       <Header
         users={users}
         currentUserId={currentUserId}
@@ -139,31 +130,19 @@ function App() {
         onShowCompletedChange={setShowCompleted}
       />
 
-      <main className="flex-1 overflow-x-auto overflow-y-hidden">
-        <div className="flex gap-4 p-6 h-full">
-          {users.map((user) => (
-            <UserColumn
-              key={user.id}
-              user={user}
-              projects={projects}
-              tasks={getFilteredTasks(user.id)}
-              isCurrentUser={user.id === currentUserId}
-              onAddTask={handleAddTask}
-              onToggleComplete={handleToggleComplete}
-            />
-          ))}
-        </div>
+      <main className="flex-1 overflow-hidden p-4">
+        <TaskTable
+          users={users}
+          tasks={tasks}
+          projects={projects}
+          currentUserId={currentUserId}
+          showCompleted={showCompleted}
+          onToggleComplete={handleToggleComplete}
+          onCreateTask={handleCreateTask}
+          onUpdateTask={handleUpdateTask}
+          onCreateProject={handleCreateProject}
+        />
       </main>
-
-      <AddTaskModal
-        isOpen={showAddModal}
-        projects={projects}
-        currentUserId={modalContext.userId}
-        defaultProjectId={modalContext.projectId}
-        onClose={() => setShowAddModal(false)}
-        onSubmit={handleSubmitTask}
-        onCreateProject={handleCreateProject}
-      />
     </div>
   );
 }
